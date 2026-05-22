@@ -107,6 +107,19 @@ pre#prereq-preview {
 }
 .detail-actions { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
 .export-meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.hint { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+.hint code { color: var(--accent); }
+.plan-setup { display: flex; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.plan-setup label { margin: 0; min-width: 200px; }
+.elective-summary { font-weight: 600; margin: 0.5rem 0 1rem; color: var(--success); }
+.plan-table { margin-top: 0.5rem; }
+.period-cell { font-weight: 600; white-space: nowrap; text-align: center; }
+.course-row-header { font-weight: 600; white-space: nowrap; text-align: left; vertical-align: middle; }
+.course-select { width: 100%; min-width: 140px; }
+.app-status { margin: 0.5rem 0 0; padding: 0.5rem 0.75rem; border-radius: 6px; background: #243044; color: var(--muted); font-size: 0.9rem; }
+.app-status.ready { background: #1a3d2e; color: var(--success); }
+.app-status.error { background: #3d1a1a; color: #ff8a8a; }
+.app-status.busy { background: #3d331a; color: var(--warn); }
 .file-btn {
   display: inline-block;
   padding: 0.45rem 0.8rem;

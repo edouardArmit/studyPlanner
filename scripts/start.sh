@@ -20,6 +20,13 @@ fi
 export PYTHONPATH="$API_DIR"
 export STUDYPLAN_DATABASE_URL="sqlite:///$ROOT/data/studyplanner.db"
 
+# Stop any previous instance on the same port (stale code causes "Not Found" errors)
+if lsof -ti:8787 >/dev/null 2>&1; then
+  echo "Stopping previous server on port 8787…"
+  lsof -ti:8787 | xargs kill 2>/dev/null || true
+  sleep 1
+fi
+
 echo "Starting Study Plan Generator at http://127.0.0.1:8787"
 "$VENV/bin/python" -m uvicorn app.main:app --host 127.0.0.1 --port 8787 --app-dir "$API_DIR" &
 PID=$!

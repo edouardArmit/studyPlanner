@@ -3,13 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Study Plan Generator — BP162P23</title>
+  <title>Study Plan Generator — BP162</title>
   <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
   <header>
     <h1>Study Plan Generator</h1>
-    <p class="subtitle">BP162P23 — School of Computing Technologies</p>
+    <p class="subtitle">BP162 — 3 year program (manual major/minor placement)</p>
+    <p id="app-status" class="app-status">Loading…</p>
     <nav>
       <button id="nav-student" class="active">Student</button>
       <button id="nav-admin">Admin</button>
@@ -17,63 +18,30 @@
   </header>
 
   <main id="student-view">
-    <section id="wizard" class="panel">
-      <h2>Plan your program</h2>
-      <form id="wizard-form">
-        <label>Duration
-          <select name="duration_years">
-            <option value="3">3 years (6 semesters)</option>
-            <option value="4">4 years (8 semesters)</option>
-          </select>
-        </label>
+    <section id="student-plan" class="panel">
+      <h2>Study plan template</h2>
+      <p class="hint">Columns are study periods; rows are Course 1–4. Every cell is a dropdown, pre-filled from <code>bp162_core_layout.csv</code>. Duplicate codes in the CSV (double credit) appear in separate cells. Pick major/minor courses from the same pool — already-selected courses are hidden unless the template allows duplicates.</p>
+
+      <div class="plan-setup">
         <label>Combination path
-          <select name="combination_type" id="combination-type">
+          <select id="path-type">
             <option value="major">Single major (8 courses)</option>
             <option value="minor_pair">Two minors (4 + 4 courses)</option>
           </select>
         </label>
         <label id="major-label">Major
-          <select name="major_id" id="major-select"></select>
+          <select id="major-select"></select>
         </label>
         <label id="minor1-label" class="hidden">Minor 1
-          <select name="minor_id_1" id="minor1-select"></select>
+          <select id="minor1-select"></select>
         </label>
         <label id="minor2-label" class="hidden">Minor 2
-          <select name="minor_id_2" id="minor2-select"></select>
+          <select id="minor2-select"></select>
         </label>
-        <label>Start year <input type="number" name="start_year" value="2025" min="2024" max="2035" /></label>
-        <label>Start semester
-          <select name="start_semester">
-            <option value="1">Semester 1</option>
-            <option value="2">Semester 2</option>
-          </select>
-        </label>
-        <label>Max credits per semester <input type="number" name="max_credits" value="48" min="24" max="72" /></label>
-        <fieldset>
-          <legend>Already completed courses (credit transfer)</legend>
-          <div id="completed-courses" class="checkbox-grid"></div>
-        </fieldset>
-        <button type="submit" class="primary">Generate ranked plans</button>
-      </form>
-    </section>
-
-    <section id="plans" class="panel hidden">
-      <h2>Ranked study plans</h2>
-      <div id="diagnostics" class="diagnostics"></div>
-      <div id="plan-cards" class="plan-cards"></div>
-    </section>
-
-    <section id="detail" class="panel hidden">
-      <h2>Semester view</h2>
-      <div class="detail-actions">
-        <button id="back-to-plans">← Back to plans</button>
-        <button id="export-pdf" class="primary">Export PDF</button>
       </div>
-      <div class="export-meta">
-        <label>Student name <input id="student-name" /></label>
-        <label>Student ID <input id="student-id" /></label>
-      </div>
-      <div id="semester-table"></div>
+
+      <p id="elective-summary" class="elective-summary"></p>
+      <div id="plan-grid"></div>
     </section>
   </main>
 
@@ -165,13 +133,13 @@
 
     <section id="tab-data" class="admin-panel hidden">
       <h2>Data management</h2>
+      <p>Edit core template: <code>data/seed/bp162_core_layout.csv</code> then restart the app.</p>
       <button id="seed-db" class="primary">Reload BP162 seed data</button>
       <button id="export-db">Export JSON backup</button>
       <label class="file-btn">Import JSON backup <input type="file" id="import-file" accept=".json" hidden /></label>
-      <p id="pdf-fields-info"></p>
     </section>
   </main>
 
-  <script src="/app.js"></script>
+  <script src="/app.js?v=7"></script>
 </body>
 </html>

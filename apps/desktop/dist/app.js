@@ -1,11 +1,23 @@
 const API = "";
 let programId = null;
-let allCourses = [];
-let selectedPlan = null;
-let majorLabel = "";
+let coreLayout = null;
+let coursePool = [];
+let maxUses = {};
+let cellAssignments = {};
+let cachedMajors = [];
+let cachedMinors = [];
+let cachedProgramCourses = [];
+let pathCourses = [];
 
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => document.querySelectorAll(sel);
+
+function setAppStatus(msg, kind = "") {
+  const el = $("#app-status");
+  if (!el) return;
+  el.textContent = msg;
+  el.className = "app-status" + (kind ? ` ${kind}` : "");
+}
 
 async function api(path, opts = {}) {
   const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
@@ -13,218 +25,332 @@ async function api(path, opts = {}) {
   const res = await fetch(`${API}${path}`, { ...opts, headers });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: res.statusText }));
-    throw new Error(err.detail || res.statusText);
+    const detail = err.detail;
+    const msg = Array.isArray(detail)
+      ? detail.map((d) => d.msg || JSON.stringify(d)).join("; ")
+      : typeof detail === "object"
+        ? JSON.stringify(detail)
+        : detail || res.statusText;
+    throw new Error(msg);
   }
-  if (res.headers.get("content-type")?.includes("application/pdf")) return res.blob();
-  return res.status === 204 ? null : res.json();
+  return res.json();
 }
 
-function show(el) { el.classList.remove("hidden"); }
-function hide(el) { el.classList.add("hidden"); }
+function show(el) { el?.classList.remove("hidden"); }
+function hide(el) { el?.classList.add("hidden"); }
 
-// Navigation
-$("#nav-student").onclick = () => {
+function rowKey(studyYear, semester) {
+  return `${studyYear}-${semester}`;
+}
+
+function cellKey(studyYear, semester, slot) {
+  return `${rowKey(studyYear, semester)}-${slot}`;
+}
+
+function buildMaxUses(semesters, pathCourseList) {
+  const limits = {};
+  for (const row of semesters) {
+    for (const code of row.slots) {
+      if (code) limits[code] = (limits[code] || 0) + 1;
+    }
+  }
+  for (const c of pathCourseList) {
+    if (!limits[c.code]) limits[c.code] = 1;
+  }
+  return limits;
+}
+
+function mergeCoursePool(templateCourses, pathCourseList) {
+  const byCode = {};
+  for (const c of [...templateCourses, ...pathCourseList]) {
+    byCode[c.code] = c;
+  }
+  return Object.values(byCode).sort((a, b) => a.code.localeCompare(b.code));
+}
+
+function countUses(code, excludeKey = null) {
+  let n = 0;
+  for (const [key, value] of Object.entries(cellAssignments)) {
+    if (key === excludeKey) continue;
+    if (value === code) n++;
+  }
+  return n;
+}
+
+function canSelectCode(code, forKey) {
+  const limit = maxUses[code] || 0;
+  if (!limit) return false;
+  const used = countUses(code, forKey);
+  const current = cellAssignments[forKey];
+  if (current === code) return true;
+  return used < limit;
+}
+
+function buildCellOptions(forKey) {
+  const current = cellAssignments[forKey] || "";
+  let html = '<option value="">—</option>';
+  for (const c of coursePool) {
+    if (!canSelectCode(c.code, forKey) && current !== c.code) continue;
+    const sel = current === c.code ? " selected" : "";
+    const title = c.title && c.title !== c.code ? c.title : "";
+    html += `<option value="${c.code}"${sel}>${c.code}${title ? ` — ${title}` : ""} (${c.credit_points} CP)</option>`;
+  }
+  return html;
+}
+
+function initAssignmentsFromTemplate() {
+  cellAssignments = {};
+  if (!coreLayout?.semesters) return;
+  for (const row of coreLayout.semesters) {
+    row.slots.forEach((code, idx) => {
+      if (code) cellAssignments[cellKey(row.study_year, row.semester, idx + 1)] = code;
+    });
+  }
+}
+
+function updateSummary() {
+  const el = $("#elective-summary");
+  if (!el || !pathCourses.length) {
+    if (el) el.textContent = "";
+    return;
+  }
+  const pathCodes = new Set(pathCourses.map((c) => c.code));
+  const assignedPath = Object.values(cellAssignments).filter((c) => c && pathCodes.has(c)).length;
+  el.textContent = `Major/minor course slots filled: ${assignedPath} / ${pathCourses.length} available courses`;
+}
+
+function renderPlanGrid() {
+  const grid = $("#plan-grid");
+  if (!coreLayout?.semesters?.length) {
+    grid.innerHTML = "<p>No core layout loaded. Check bp162_core_layout.csv</p>";
+    return;
+  }
+
+  const periods = coreLayout.semesters;
+  let html = `<table class="semester-grid plan-table"><thead><tr><th></th>`;
+  for (const period of periods) {
+    html += `<th class="period-cell">${period.label}</th>`;
+  }
+  html += `</tr></thead><tbody>`;
+
+  for (let slot = 1; slot <= 4; slot++) {
+    html += `<tr><th class="course-row-header">Course ${slot}</th>`;
+    for (const period of periods) {
+      const key = cellKey(period.study_year, period.semester, slot);
+      html += `<td><select class="course-select" data-key="${key}">${buildCellOptions(key)}</select></td>`;
+    }
+    html += "</tr>";
+  }
+
+  html += "</tbody></table>";
+  grid.innerHTML = html;
+
+  grid.querySelectorAll(".course-select").forEach((sel) => {
+    sel.value = cellAssignments[sel.dataset.key] || "";
+    sel.onchange = () => {
+      const key = sel.dataset.key;
+      if (sel.value) cellAssignments[key] = sel.value;
+      else delete cellAssignments[key];
+      refreshAllDropdowns();
+      updateSummary();
+    };
+  });
+  updateSummary();
+}
+
+function refreshAllDropdowns() {
+  $$(".course-select").forEach((sel) => {
+    const key = sel.dataset.key;
+    const val = cellAssignments[key] || "";
+    sel.innerHTML = buildCellOptions(key);
+    sel.value = val;
+  });
+}
+
+async function fetchMajorCourses(majorId) {
+  try {
+    return await api(`/api/student/majors/${majorId}/courses`);
+  } catch (err) {
+    const major = cachedMajors.find((m) => m.id === majorId);
+    if (!major) throw err;
+    if (!cachedProgramCourses.length) {
+      cachedProgramCourses = await api(`/api/student/programs/${programId}/courses`);
+    }
+    return cachedProgramCourses.filter((c) => major.course_ids.includes(c.id));
+  }
+}
+
+async function fetchMinorCourses(minorId) {
+  try {
+    return await api(`/api/student/minors/${minorId}/courses`);
+  } catch (err) {
+    const minor = cachedMinors.find((m) => m.id === minorId);
+    if (!minor) throw err;
+    if (!cachedProgramCourses.length) {
+      cachedProgramCourses = await api(`/api/student/programs/${programId}/courses`);
+    }
+    return cachedProgramCourses.filter((c) => minor.course_ids.includes(c.id));
+  }
+}
+
+async function loadCoreLayout() {
+  try {
+    return await api("/api/student/core-layout");
+  } catch (err) {
+    if (err.message === "Not Found") {
+      throw new Error(
+        "Server needs a restart — quit the old window and run ./scripts/start.sh, then hard-refresh (Cmd+Shift+R)."
+      );
+    }
+    throw err;
+  }
+}
+
+async function rebuildPlan() {
+  if (!coreLayout) return;
+
+  const path = $("#path-type").value;
+  if (path === "major") {
+    const majorId = +$("#major-select").value;
+    pathCourses = majorId ? await fetchMajorCourses(majorId) : [];
+  } else {
+    const id1 = +$("#minor1-select").value;
+    const id2 = +$("#minor2-select").value;
+    if (id1 && id2) {
+      const [a, b] = await Promise.all([fetchMinorCourses(id1), fetchMinorCourses(id2)]);
+      pathCourses = [...a, ...b];
+    } else {
+      pathCourses = [];
+    }
+  }
+
+  coursePool = mergeCoursePool(coreLayout.template_courses || [], pathCourses);
+  maxUses = buildMaxUses(coreLayout.semesters, pathCourses);
+  initAssignmentsFromTemplate();
+  renderPlanGrid();
+}
+
+async function initStudent() {
+  if (location.protocol === "file:") {
+    setAppStatus("Run ./scripts/start.sh and open http://127.0.0.1:8787", "error");
+    return;
+  }
+
+  setAppStatus("Loading…");
+  try {
+    let programs = await api("/api/student/programs");
+    if (!programs.length) {
+      await api("/api/student/ensure-seed", { method: "POST" });
+      programs = await api("/api/student/programs");
+    }
+    programId = programs[0]?.id;
+    if (!programId) {
+      setAppStatus("No program data — reload seed in Admin", "error");
+      return;
+    }
+
+    cachedMajors = await api(`/api/student/programs/${programId}/majors`);
+    cachedMinors = await api(`/api/student/programs/${programId}/minors`);
+
+    if (!cachedMajors.length) {
+      setAppStatus("No majors in database — Admin → Reload BP162 seed data", "error");
+      return;
+    }
+
+    $("#major-select").innerHTML = cachedMajors
+      .map((m) => `<option value="${m.id}">${m.name}</option>`)
+      .join("");
+    const minorOpts = cachedMinors
+      .map((m) => `<option value="${m.id}">${m.name}</option>`)
+      .join("");
+    $("#minor1-select").innerHTML = minorOpts || '<option value="">— none —</option>';
+    $("#minor2-select").innerHTML = minorOpts || '<option value="">— none —</option>';
+    const minorPairOpt = $("#path-type").querySelector('option[value="minor_pair"]');
+    if (minorPairOpt) minorPairOpt.disabled = cachedMinors.length < 2;
+
+    coreLayout = await loadCoreLayout();
+
+    setAppStatus(
+      `Ready — ${coreLayout.semester_count} semesters, ${coreLayout.total_core_credit_points} CP in template`,
+      "ready"
+    );
+    await rebuildPlan();
+  } catch (err) {
+    setAppStatus(err.message, "error");
+  }
+}
+
+$("#path-type")?.addEventListener("change", () => {
+  const isMajor = $("#path-type").value === "major";
+  $("#major-label").classList.toggle("hidden", !isMajor);
+  $("#minor1-label").classList.toggle("hidden", isMajor);
+  $("#minor2-label").classList.toggle("hidden", isMajor);
+  rebuildPlan().catch((err) => setAppStatus(err.message, "error"));
+});
+$("#major-select")?.addEventListener("change", () => {
+  rebuildPlan().catch((err) => setAppStatus(err.message, "error"));
+});
+$("#minor1-select")?.addEventListener("change", () => {
+  rebuildPlan().catch((err) => setAppStatus(err.message, "error"));
+});
+$("#minor2-select")?.addEventListener("change", () => {
+  rebuildPlan().catch((err) => setAppStatus(err.message, "error"));
+});
+
+// --- Admin ---
+
+$("#nav-student")?.addEventListener("click", () => {
   $("#nav-student").classList.add("active");
   $("#nav-admin").classList.remove("active");
   show($("#student-view"));
   hide($("#admin-view"));
-};
-$("#nav-admin").onclick = () => {
+});
+$("#nav-admin")?.addEventListener("click", () => {
   $("#nav-admin").classList.add("active");
   $("#nav-student").classList.remove("active");
   hide($("#student-view"));
   show($("#admin-view"));
   loadAdmin();
-};
-
+});
 $$(".admin-tabs button").forEach((btn) => {
-  btn.onclick = () => {
+  btn.addEventListener("click", () => {
     $$(".admin-tabs button").forEach((b) => b.classList.remove("active"));
     btn.classList.add("active");
     $$(".admin-panel").forEach((p) => hide(p));
     show($(`#tab-${btn.dataset.tab}`));
-  };
+  });
 });
 
-$("#combination-type").onchange = () => {
-  const isMajor = $("#combination-type").value === "major";
-  $("#major-label").classList.toggle("hidden", !isMajor);
-  $("#minor1-label").classList.toggle("hidden", isMajor);
-  $("#minor2-label").classList.toggle("hidden", isMajor);
-};
-
-async function init() {
-  const programs = await api("/api/student/programs");
-  const bp162 = programs.find((p) => p.code === "BP162P23") || programs[0];
-  if (!bp162) return;
-  programId = bp162.id;
-
-  const [majors, minors, courses] = await Promise.all([
-    api(`/api/student/programs/${programId}/majors`),
-    api(`/api/student/programs/${programId}/minors`),
-    api(`/api/student/programs/${programId}/courses`),
-  ]);
-  allCourses = courses;
-
-  const majorSel = $("#major-select");
-  majorSel.innerHTML = majors.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
-  $("#minor1-select").innerHTML = minors.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
-  $("#minor2-select").innerHTML = minors.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
-
-  const completed = $("#completed-courses");
-  completed.innerHTML = courses
-    .map(
-      (c) =>
-        `<label><input type="checkbox" value="${c.id}" /> ${c.code} — ${c.title}</label>`
-    )
-    .join("");
-}
-
-$("#wizard-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  const combination = fd.get("combination_type");
-  const majorSel = $("#major-select");
-  majorLabel =
-    combination === "major"
-      ? majorSel.options[majorSel.selectedIndex]?.text || ""
-      : `${$("#minor1-select").selectedOptions[0]?.text} + ${$("#minor2-select").selectedOptions[0]?.text}`;
-
-  const completed = [...$("#completed-courses input:checked")].map((el) => +el.value);
-  const body = {
-    program_id: programId,
-    duration_years: +fd.get("duration_years"),
-    combination_type: combination,
-    major_id: combination === "major" ? +fd.get("major_id") : null,
-    minor_id_1: combination === "minor_pair" ? +fd.get("minor_id_1") : null,
-    minor_id_2: combination === "minor_pair" ? +fd.get("minor_id_2") : null,
-    start_year: +fd.get("start_year"),
-    start_semester: +fd.get("start_semester"),
-    completed_course_ids: completed,
-    max_credits_per_semester: +fd.get("max_credits"),
-    max_plans: 8,
-  };
-
-  const result = await api("/api/student/solve", { method: "POST", body: JSON.stringify(body) });
-  renderPlans(result);
-};
-
-function renderPlans(result) {
-  hide($("#wizard"));
-  show($("#plans"));
-  hide($("#detail"));
-
-  const diag = $("#diagnostics");
-  diag.textContent = result.diagnostics?.length ? result.diagnostics.join(" ") : "";
-
-  const cards = $("#plan-cards");
-  if (!result.plans?.length) {
-    cards.innerHTML = "<p>No plans found. Try adjusting completed courses or credit cap in Admin offerings.</p>";
-    return;
-  }
-  cards.innerHTML = result.plans
-    .map(
-      (p) => `
-    <div class="plan-card" data-rank="${p.rank}">
-      <h3>Plan #${p.rank} <span class="score">Score: ${p.score.toFixed(1)}</span></h3>
-      <p>${p.total_credits} credit points total</p>
-      <ul>${p.rationale.map((r) => `<li>${r}</li>`).join("")}</ul>
-      <p><em>Click to view semester grid and export PDF</em></p>
-    </div>`
-    )
-    .join("");
-
-  $$(".plan-card").forEach((card) => {
-    card.onclick = () => {
-      const rank = +card.dataset.rank;
-      selectedPlan = result.plans.find((p) => p.rank === rank);
-      renderSemesterView();
-    };
-  });
-}
-
-function renderSemesterView() {
-  hide($("#plans"));
-  show($("#detail"));
-  const table = $("#semester-table");
-  let html = `<h3>${majorLabel}</h3><table class="semester-grid"><thead><tr><th>Year</th><th>Semester</th><th>Course 1</th><th>Course 2</th><th>Course 3</th><th>Course 4</th></tr></thead><tbody>`;
-  for (const sem of selectedPlan.semesters) {
-    const cols = [...sem.courses, null, null, null, null].slice(0, 4);
-    html += `<tr><td>${sem.year}</td><td>${sem.semester}</td>`;
-    for (const c of cols) {
-      html += c
-        ? `<td><strong>${c.code}</strong><br/>${c.title}${c.course_guide_url ? `<br/><a href="${c.course_guide_url}" target="_blank">Guide</a>` : ""}</td>`
-        : "<td></td>";
-    }
-    html += "</tr>";
-  }
-  table.innerHTML = html + "</tbody></table>";
-}
-
-$("#back-to-plans").onclick = () => {
-  hide($("#detail"));
-  show($("#plans"));
-};
-
-$("#export-pdf").onclick = async () => {
-  const blob = await api("/api/student/export-pdf", {
-    method: "POST",
-    body: JSON.stringify({
-      student_name: $("#student-name").value,
-      student_id: $("#student-id").value,
-      major_label: majorLabel,
-      plan: selectedPlan,
-    }),
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "study_plan.pdf";
-  a.click();
-  URL.revokeObjectURL(url);
-};
-
-// Admin
 async function loadAdmin() {
   await loadCoursesTable();
   await loadCoreList();
   await loadMajorsList();
   await loadMinorsList();
   await loadOfferings();
-  await loadPrereqEditor();
-  try {
-    const fields = await api("/api/student/pdf-fields");
-    $("#pdf-fields-info").textContent = fields.fields?.length
-      ? `PDF template fields detected: ${fields.fields.length}`
-      : "No PDF template — export uses generated fallback PDF.";
-  } catch (_) {}
 }
 
 async function loadCoursesTable() {
   const courses = await api("/api/admin/courses");
-  allCourses = courses;
-  const tbody = $("#courses-table tbody");
-  tbody.innerHTML = courses
+  $("#courses-table tbody").innerHTML = courses
     .map(
       (c) =>
         `<tr><td>${c.code}</td><td>${c.title}</td><td>${c.credit_points}</td>
       <td><button data-del-course="${c.id}">Delete</button></td></tr>`
     )
     .join("");
-  tbody.querySelectorAll("[data-del-course]").forEach((btn) => {
+  $("#courses-table tbody").querySelectorAll("[data-del-course]").forEach((btn) => {
     btn.onclick = async () => {
       await api(`/api/admin/courses/${btn.dataset.delCourse}`, { method: "DELETE", admin: true });
       loadCoursesTable();
     };
   });
-
   const opts = courses.map((c) => `<option value="${c.id}">${c.code}</option>`).join("");
   $("#core-course-select").innerHTML = opts;
   $("#offering-course").innerHTML = opts;
   $("#prereq-target").innerHTML = opts;
 }
 
-$("#course-form").onsubmit = async (e) => {
+$("#course-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
   await api("/api/admin/courses", {
@@ -239,7 +365,7 @@ $("#course-form").onsubmit = async (e) => {
   });
   e.target.reset();
   loadCoursesTable();
-};
+});
 
 async function loadCoreList() {
   if (!programId) return;
@@ -251,42 +377,23 @@ async function loadCoreList() {
         <button data-rm-core="${pc.course_id}">Remove</button></li>`
     )
     .join("");
-  $("#core-list").querySelectorAll("[data-rm-core]").forEach((btn) => {
-    btn.onclick = async () => {
-      await api(`/api/admin/programs/${programId}/core/${btn.dataset.rmCore}`, {
-        method: "DELETE",
-        admin: true,
-      });
-      loadCoreList();
-    };
-  });
-}
-
-$("#core-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const cid = +$("#core-course-select").value;
-  await api(`/api/admin/programs/${programId}/core/${cid}`, { method: "POST", admin: true });
-  loadCoreList();
-};
-
-function courseCheckboxes(containerId) {
-  return allCourses
-    .map((c) => `<label><input type="checkbox" value="${c.id}" /> ${c.code}</label>`)
-    .join("");
 }
 
 async function loadMajorsList() {
-  $("#major-courses-checkboxes").innerHTML = courseCheckboxes();
+  const courses = await api("/api/admin/courses");
+  $("#major-courses-checkboxes").innerHTML = courses
+    .map((c) => `<label><input type="checkbox" value="${c.id}" /> ${c.code}</label>`)
+    .join("");
   const majors = await api(`/api/admin/programs/${programId}/majors`);
   $("#majors-list").innerHTML = majors
     .map((m) => `<li><strong>${m.name}</strong> (${m.course_ids.length} courses)</li>`)
     .join("");
 }
 
-$("#major-form").onsubmit = async (e) => {
+$("#major-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const ids = [...$("#major-courses-checkboxes input:checked")].map((el) => +el.value);
+  const ids = [...$$("#major-courses-checkboxes input:checked")].map((el) => +el.value);
   await api(`/api/admin/programs/${programId}/majors`, {
     method: "POST",
     admin: true,
@@ -294,21 +401,24 @@ $("#major-form").onsubmit = async (e) => {
   });
   e.target.reset();
   loadMajorsList();
-  init();
-};
+  initStudent();
+});
 
 async function loadMinorsList() {
-  $("#minor-courses-checkboxes").innerHTML = courseCheckboxes();
+  const courses = await api("/api/admin/courses");
+  $("#minor-courses-checkboxes").innerHTML = courses
+    .map((c) => `<label><input type="checkbox" value="${c.id}" /> ${c.code}</label>`)
+    .join("");
   const minors = await api(`/api/admin/programs/${programId}/minors`);
   $("#minors-list").innerHTML = minors
     .map((m) => `<li><strong>${m.name}</strong> (${m.course_ids.length} courses)</li>`)
     .join("");
 }
 
-$("#minor-form").onsubmit = async (e) => {
+$("#minor-form")?.addEventListener("submit", async (e) => {
   e.preventDefault();
   const fd = new FormData(e.target);
-  const ids = [...$("#minor-courses-checkboxes input:checked")].map((el) => +el.value);
+  const ids = [...$$("#minor-courses-checkboxes input:checked")].map((el) => +el.value);
   await api(`/api/admin/programs/${programId}/minors`, {
     method: "POST",
     admin: true,
@@ -316,104 +426,8 @@ $("#minor-form").onsubmit = async (e) => {
   });
   e.target.reset();
   loadMinorsList();
-};
-
-let prereqChildren = [];
-
-async function loadPrereqEditor() {
-  const targetId = +$("#prereq-target").value;
-  if (!targetId) return;
-  try {
-    const data = await api(`/api/admin/courses/${targetId}/prerequisites`);
-    if (data.root) {
-      $("#prereq-root-type").value = data.root.node_type;
-      prereqChildren = data.root.children?.map((ch) => ({
-        node_type: "COURSE",
-        course_id: ch.course_id,
-        course_code: ch.course_code,
-      })) || [];
-      if (data.root.node_type === "COURSE") {
-        prereqChildren = [{ course_id: data.root.course_id, course_code: data.root.course_code }];
-      }
-    } else {
-      prereqChildren = [];
-    }
-  } catch (_) {
-    prereqChildren = [];
-  }
-  renderPrereqChildren();
-}
-
-$("#prereq-target").onchange = loadPrereqEditor;
-
-function renderPrereqChildren() {
-  const box = $("#prereq-children");
-  box.innerHTML = prereqChildren
-    .map(
-      (ch, i) => `
-    <div class="inline-form">
-      <select data-idx="${i}">
-        ${allCourses.map((c) => `<option value="${c.id}" ${c.id === ch.course_id ? "selected" : ""}>${c.code}</option>`).join("")}
-      </select>
-      <button data-rm="${i}">Remove</button>
-    </div>`
-    )
-    .join("");
-  box.querySelectorAll("select").forEach((sel) => {
-    sel.onchange = () => {
-      prereqChildren[+sel.dataset.idx].course_id = +sel.value;
-      updatePrereqPreview();
-    };
-  });
-  box.querySelectorAll("[data-rm]").forEach((btn) => {
-    btn.onclick = () => {
-      prereqChildren.splice(+btn.dataset.rm, 1);
-      renderPrereqChildren();
-    };
-  });
-  updatePrereqPreview();
-}
-
-function updatePrereqPreview() {
-  const rootType = $("#prereq-root-type").value;
-  let root;
-  if (rootType === "COURSE") {
-    const cid = prereqChildren[0]?.course_id || +$("#prereq-target").value;
-    root = { node_type: "COURSE", course_id: cid, children: [] };
-  } else {
-    root = {
-      node_type: rootType,
-      children: prereqChildren.map((ch) => ({ node_type: "COURSE", course_id: ch.course_id, children: [] })),
-    };
-  }
-  $("#prereq-preview").textContent = JSON.stringify({ target_course_id: +$("#prereq-target").value, root }, null, 2);
-}
-
-$("#prereq-root-type").onchange = updatePrereqPreview;
-$("#add-prereq-child").onclick = () => {
-  if (allCourses.length) prereqChildren.push({ course_id: allCourses[0].id });
-  renderPrereqChildren();
-};
-
-$("#save-prereq").onclick = async () => {
-  const rootType = $("#prereq-root-type").value;
-  const targetId = +$("#prereq-target").value;
-  let root;
-  if (rootType === "COURSE") {
-    root = { node_type: "COURSE", course_id: prereqChildren[0]?.course_id || targetId, children: [] };
-  } else {
-    root = {
-      node_type: rootType,
-      children: prereqChildren.map((ch) => ({ node_type: "COURSE", course_id: ch.course_id, children: [] })),
-    };
-  }
-  await api(`/api/admin/courses/${targetId}/prerequisites`, {
-    method: "PUT",
-    admin: true,
-    body: JSON.stringify({ target_course_id: targetId, root }),
-  });
-  alert("Prerequisites saved.");
-};
+  initStudent();
+});
 
 async function loadOfferings() {
   const rows = await api("/api/admin/offerings");
@@ -424,58 +438,30 @@ async function loadOfferings() {
       <td><button data-del-off="${o.id}">Delete</button></td></tr>`
     )
     .join("");
-  $("#offerings-table").querySelectorAll("[data-del-off]").forEach((btn) => {
-    btn.onclick = async () => {
-      await api(`/api/admin/offerings/${btn.dataset.delOff}`, { method: "DELETE", admin: true });
-      loadOfferings();
-    };
-  });
 }
 
-$("#offering-form").onsubmit = async (e) => {
-  e.preventDefault();
-  const fd = new FormData(e.target);
-  await api("/api/admin/offerings", {
-    method: "POST",
-    admin: true,
-    body: JSON.stringify({
-      course_id: +$("#offering-course").value,
-      year: +fd.get("year"),
-      semester: +fd.get("semester"),
-    }),
-  });
-  loadOfferings();
-};
+$("#seed-db")?.addEventListener("click", async () => {
+  await api("/api/admin/seed", { method: "POST", admin: true });
+  alert("Seed reloaded.");
+  initStudent();
+});
 
-$("#seed-db").onclick = async () => {
-  const r = await api("/api/admin/seed", { method: "POST", admin: true });
-  alert(JSON.stringify(r));
-  init();
-  loadAdmin();
-};
-
-$("#export-db").onclick = async () => {
+$("#export-db")?.addEventListener("click", async () => {
   const data = await api("/api/admin/export", { admin: true });
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "studyplanner-backup.json";
   a.click();
-};
+});
 
-$("#import-file").onchange = async (e) => {
+$("#import-file")?.addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
-  const text = await file.text();
-  await api("/api/admin/import", { method: "POST", admin: true, body: text });
+  await api("/api/admin/import", { method: "POST", admin: true, body: await file.text() });
   alert("Import complete.");
-  init();
+  initStudent();
   loadAdmin();
-};
-
-init().catch((err) => {
-  document.body.insertAdjacentHTML(
-    "beforeend",
-    `<p style="color:#f55;padding:1rem">Failed to connect to API. Run ./scripts/start.sh — ${err.message}</p>`
-  );
 });
+
+initStudent().catch((err) => setAppStatus(err.message, "error"));

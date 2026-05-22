@@ -35,7 +35,13 @@ def startup():
 
     db = SessionLocal()
     try:
-        if not db.query(m.Program).first():
+        program = db.query(m.Program).first()
+        needs_seed = program is None
+        if program:
+            core_count = db.query(m.ProgramCourse).filter_by(program_id=program.id, role="core").count()
+            major_count = db.query(m.Major).filter_by(program_id=program.id).count()
+            needs_seed = core_count == 0 or major_count == 0
+        if needs_seed:
             load_seed(db)
     finally:
         db.close()
