@@ -1,0 +1,122 @@
+{
+  "program": {
+    "code": "BP162P23",
+    "name": "Bachelor of Information Technology",
+    "credits_3yr": 244,
+    "credits_4yr": 340,
+    "semesters_3yr": 6,
+    "semesters_4yr": 8,
+    "eps_url": "http://www1.rmit.edu.au/programs/structure/bp162p23auscy"
+  },
+  "courses": [
+    {"code": "COSC1105", "title": "Python Programming Bootcamp", "credit_points": 12},
+    {"code": "COSC1235", "title": "Python Programming Studio", "credit_points": 12},
+    {"code": "COSC2635", "title": "Data Communication and Net-Centric Computing", "credit_points": 12},
+    {"code": "COSC1115", "title": "Java Programming", "credit_points": 12},
+    {"code": "COSC2645", "title": "Web Programming Studio", "credit_points": 12},
+    {"code": "COSC2795", "title": "Introduction to Cyber Security", "credit_points": 12},
+    {"code": "ISYS2375", "title": "Software Engineering Fundamentals for IT", "credit_points": 12},
+    {"code": "COSC2665", "title": "Cloud Foundations", "credit_points": 12},
+    {"code": "COSC2805", "title": "Security in Computing and Information Technology", "credit_points": 12},
+    {"code": "COSC2815", "title": "Security Testing", "credit_points": 12},
+    {"code": "COSC2675", "title": "Systems Deployment and Operations", "credit_points": 12},
+    {"code": "ISYS2385", "title": "Essentials of IT and Ethics", "credit_points": 12},
+    {"code": "COSC2825", "title": "Introduction to Cybersecurity Governance", "credit_points": 12},
+    {"code": "ONPS2375", "title": "Foundations of Artificial Intelligence for STEM", "credit_points": 12},
+    {"code": "ISYS3395", "title": "Software Engineering Project Management", "credit_points": 12},
+    {"code": "COSC2835", "title": "Cyber Security Attack Analysis and Incidence Response", "credit_points": 12},
+    {"code": "COSC2845", "title": "Secure Electronic Commerce", "credit_points": 12},
+    {"code": "BUSM2585", "title": "Innovation Ecosystem and the Future of Work", "credit_points": 12},
+    {"code": "COSC2855", "title": "Cloud Security", "credit_points": 12},
+    {"code": "COSC2865", "title": "Blockchain Technology Fundamentals", "credit_points": 12},
+    {"code": "COSC2875", "title": "Computer and Internet Forensics", "credit_points": 12},
+    {"code": "COSC2885", "title": "Programming Project 1", "credit_points": 12}
+  ],
+  "core_courses": [
+    "COSC1105",
+    "COSC1235",
+    "COSC2635",
+    "COSC1115",
+    "COSC2645",
+    "ISYS2375",
+    "COSC2665",
+    "COSC2675",
+    "ISYS2385",
+    "ONPS2375",
+    "ISYS3395",
+    "BUSM2585",
+    "COSC2885"
+  ],
+  "majors": [
+    {
+      "name": "Cyber Security Major",
+      "kind": "disciplinary",
+      "courses": [
+        "COSC2795",
+        "COSC2805",
+        "COSC2815",
+        "COSC2825",
+        "COSC2835",
+        "COSC2845",
+        "COSC2855",
+        "COSC2865",
+        "COSC2875"
+      ],
+      "mandatory_courses": []
+    }
+  ],
+  "minors": [],
+  "offerings": [
+    {"course_code": "COSC1105", "year": 2025, "semester": 1},
+    {"course_code": "COSC1235", "year": 2025, "semester": 1},
+    {"course_code": "COSC2635", "year": 2025, "semester": 1},
+    {"course_code": "COSC1115", "year": 2025, "semester": 2},
+    {"course_code": "COSC2645", "year": 2025, "semester": 2},
+    {"course_code": "COSC2795", "year": 2025, "semester": 2},
+    {"course_code": "ISYS2375", "year": 2026, "semester": 1},
+    {"course_code": "COSC2665", "year": 2026, "semester": 1},
+    {"course_code": "COSC2805", "year": 2026, "semester": 1},
+    {"course_code": "COSC2815", "year": 2026, "semester": 1},
+    {"course_code": "COSC2675", "year": 2026, "semester": 2},
+    {"course_code": "ISYS2385", "year": 2026, "semester": 2},
+    {"course_code": "COSC2825", "year": 2026, "semester": 2},
+    {"course_code": "ONPS2375", "year": 2026, "semester": 2},
+    {"course_code": "ISYS3395", "year": 2027, "semester": 1},
+    {"course_code": "COSC2835", "year": 2027, "semester": 1},
+    {"course_code": "COSC2845", "year": 2027, "semester": 1},
+    {"course_code": "BUSM2585", "year": 2027, "semester": 1},
+    {"course_code": "COSC2855", "year": 2027, "semester": 2},
+    {"course_code": "COSC2865", "year": 2027, "semester": 2},
+    {"course_code": "COSC2875", "year": 2027, "semester": 2},
+    {"course_code": "COSC2885", "year": 2027, "semester": 2}
+  ],
+  "prerequisites": [
+    {
+      "target": "COSC2675",
+      "root": {
+        "node_type": "COURSE",
+        "course": "ISYS2375"
+      }
+    },
+    {
+      "target": "COSC2645",
+      "root": {
+        "node_type": "OR",
+        "children": [
+          {"node_type": "COURSE", "course": "COSC1235"},
+          {"node_type": "COURSE", "course": "COSC1115"}
+        ]
+      }
+    },
+    {
+      "target": "COSC2815",
+      "root": {
+        "node_type": "AND",
+        "children": [
+          {"node_type": "COURSE", "course": "COSC2795"},
+          {"node_type": "COURSE", "course": "COSC1235"}
+        ]
+      }
+    }
+  ]
+}

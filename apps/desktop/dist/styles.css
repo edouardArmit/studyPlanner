@@ -1,0 +1,116 @@
+:root {
+  --bg: #0f1419;
+  --panel: #1a2332;
+  --border: #2d3a4f;
+  --text: #e7ecf3;
+  --muted: #9aa8bc;
+  --accent: #3d8bfd;
+  --accent-hover: #5ca0ff;
+  --success: #3dd68c;
+  --warn: #f5a524;
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+header {
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+header h1 { margin: 0; font-size: 1.4rem; }
+.subtitle { margin: 0.2rem 0 0.8rem; color: var(--muted); font-size: 0.9rem; }
+nav button {
+  margin-right: 0.5rem;
+  padding: 0.4rem 1rem;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  border-radius: 6px;
+  cursor: pointer;
+}
+nav button.active, nav button:hover { background: var(--accent); border-color: var(--accent); }
+
+main { padding: 1.5rem; max-width: 1100px; margin: 0 auto; }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+.hidden { display: none !important; }
+
+label { display: block; margin-bottom: 0.75rem; font-size: 0.9rem; }
+input, select, button {
+  font: inherit;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+button { cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button.primary:hover { background: var(--accent-hover); }
+
+.checkbox-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.35rem;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.checkbox-grid label { display: flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.85rem; }
+
+.plan-cards { display: grid; gap: 1rem; }
+.plan-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1rem;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+.plan-card:hover { border-color: var(--accent); }
+.plan-card h3 { margin: 0 0 0.5rem; }
+.score { color: var(--success); font-weight: 600; }
+.diagnostics { color: var(--warn); margin-bottom: 1rem; }
+
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { border-bottom: 1px solid var(--border); padding: 0.5rem; text-align: left; }
+.semester-grid th { background: #243044; }
+
+.admin-tabs { margin-bottom: 1rem; }
+.admin-tabs button { margin-right: 0.35rem; margin-bottom: 0.35rem; }
+.inline-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-bottom: 1rem; }
+.inline-form input, .inline-form select { flex: 1; min-width: 120px; }
+
+#core-list, #majors-list, #minors-list { list-style: none; padding: 0; }
+#core-list li, #majors-list li, #minors-list li {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+}
+pre#prereq-preview {
+  background: var(--bg);
+  padding: 0.75rem;
+  border-radius: 6px;
+  overflow: auto;
+  font-size: 0.8rem;
+}
+.detail-actions { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+.export-meta { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.file-btn {
+  display: inline-block;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}

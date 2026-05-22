@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Study Plan Generator",
+  "version": "1.0.0",
+  "identifier": "edu.rmit.sct.studyplanner",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://127.0.0.1:8787"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Study Plan Generator",
+        "width": 1200,
+        "height": 800
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "externalBin": ["binaries/planner-api"]
+  }
+}

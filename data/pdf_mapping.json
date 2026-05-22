@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "Name": "student_name",
+    "Student No": "student_id",
+    "M1": "major_label"
+  },
+  "courses": [
+    {"field": "c1", "semester_index": 0, "slot_index": 0},
+    {"field": "c2", "semester_index": 0, "slot_index": 1},
+    {"field": "c3", "semester_index": 0, "slot_index": 2},
+    {"field": "c4", "semester_index": 0, "slot_index": 3},
+    {"field": "c5", "semester_index": 1, "slot_index": 0},
+    {"field": "c6", "semester_index": 1, "slot_index": 1},
+    {"field": "c7", "semester_index": 1, "slot_index": 2},
+    {"field": "c8", "semester_index": 1, "slot_index": 3},
+    {"field": "c9", "semester_index": 2, "slot_index": 0},
+    {"field": "c10", "semester_index": 2, "slot_index": 1},
+    {"field": "c11", "semester_index": 2, "slot_index": 2},
+    {"field": "c12", "semester_index": 2, "slot_index": 3},
+    {"field": "c13", "semester_index": 3, "slot_index": 0},
+    {"field": "c14", "semester_index": 3, "slot_index": 1},
+    {"field": "c15", "semester_index": 3, "slot_index": 2},
+    {"field": "c16", "semester_index": 3, "slot_index": 3},
+    {"field": "c17", "semester_index": 4, "slot_index": 0},
+    {"field": "c18", "semester_index": 4, "slot_index": 1},
+    {"field": "c19", "semester_index": 4, "slot_index": 2},
+    {"field": "c20", "semester_index": 4, "slot_index": 3},
+    {"field": "c21", "semester_index": 5, "slot_index": 0},
+    {"field": "c22", "semester_index": 5, "slot_index": 1},
+    {"field": "c23", "semester_index": 5, "slot_index": 2},
+    {"field": "c24", "semester_index": 5, "slot_index": 3}
+  ]
+}

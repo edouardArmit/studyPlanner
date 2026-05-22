@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+*.pyc
+data/studyplanner.db
+/dist/
+node_modules/
+apps/desktop/src-tauri/target/
+*.log
+.DS_Store

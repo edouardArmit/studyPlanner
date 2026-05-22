@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Study Plan Generator — BP162P23</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header>
+    <h1>Study Plan Generator</h1>
+    <p class="subtitle">BP162P23 — School of Computing Technologies</p>
+    <nav>
+      <button id="nav-student" class="active">Student</button>
+      <button id="nav-admin">Admin</button>
+    </nav>
+  </header>
+
+  <main id="student-view">
+    <section id="wizard" class="panel">
+      <h2>Plan your program</h2>
+      <form id="wizard-form">
+        <label>Duration
+          <select name="duration_years">
+            <option value="3">3 years (6 semesters)</option>
+            <option value="4">4 years (8 semesters)</option>
+          </select>
+        </label>
+        <label>Combination path
+          <select name="combination_type" id="combination-type">
+            <option value="major">Single major (8 courses)</option>
+            <option value="minor_pair">Two minors (4 + 4 courses)</option>
+          </select>
+        </label>
+        <label id="major-label">Major
+          <select name="major_id" id="major-select"></select>
+        </label>
+        <label id="minor1-label" class="hidden">Minor 1
+          <select name="minor_id_1" id="minor1-select"></select>
+        </label>
+        <label id="minor2-label" class="hidden">Minor 2
+          <select name="minor_id_2" id="minor2-select"></select>
+        </label>
+        <label>Start year <input type="number" name="start_year" value="2025" min="2024" max="2035" /></label>
+        <label>Start semester
+          <select name="start_semester">
+            <option value="1">Semester 1</option>
+            <option value="2">Semester 2</option>
+          </select>
+        </label>
+        <label>Max credits per semester <input type="number" name="max_credits" value="48" min="24" max="72" /></label>
+        <fieldset>
+          <legend>Already completed courses (credit transfer)</legend>
+          <div id="completed-courses" class="checkbox-grid"></div>
+        </fieldset>
+        <button type="submit" class="primary">Generate ranked plans</button>
+      </form>
+    </section>
+
+    <section id="plans" class="panel hidden">
+      <h2>Ranked study plans</h2>
+      <div id="diagnostics" class="diagnostics"></div>
+      <div id="plan-cards" class="plan-cards"></div>
+    </section>
+
+    <section id="detail" class="panel hidden">
+      <h2>Semester view</h2>
+      <div class="detail-actions">
+        <button id="back-to-plans">← Back to plans</button>
+        <button id="export-pdf" class="primary">Export PDF</button>
+      </div>
+      <div class="export-meta">
+        <label>Student name <input id="student-name" /></label>
+        <label>Student ID <input id="student-id" /></label>
+      </div>
+      <div id="semester-table"></div>
+    </section>
+  </main>
+
+  <main id="admin-view" class="hidden">
+    <div class="admin-auth">
+      <label>Admin password <input type="password" id="admin-password" value="admin" /></label>
+    </div>
+    <nav class="admin-tabs">
+      <button data-tab="courses" class="active">Courses</button>
+      <button data-tab="structure">Program structure</button>
+      <button data-tab="majors">Majors</button>
+      <button data-tab="minors">Minors</button>
+      <button data-tab="prereqs">Prerequisites</button>
+      <button data-tab="offerings">Offerings</button>
+      <button data-tab="data">Import / Export</button>
+    </nav>
+
+    <section id="tab-courses" class="admin-panel">
+      <h2>Courses</h2>
+      <form id="course-form" class="inline-form">
+        <input name="code" placeholder="Code" required />
+        <input name="title" placeholder="Title" required />
+        <input name="credit_points" type="number" value="12" min="6" max="24" />
+        <input name="course_guide_url" placeholder="Course guide URL" />
+        <button type="submit" class="primary">Add course</button>
+      </form>
+      <table id="courses-table"><thead><tr><th>Code</th><th>Title</th><th>CP</th><th></th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section id="tab-structure" class="admin-panel hidden">
+      <h2>Program structure (core courses)</h2>
+      <form id="core-form" class="inline-form">
+        <select id="core-course-select"></select>
+        <button type="submit" class="primary">Add to core</button>
+      </form>
+      <ul id="core-list"></ul>
+    </section>
+
+    <section id="tab-majors" class="admin-panel hidden">
+      <h2>Majors</h2>
+      <form id="major-form">
+        <input name="name" placeholder="Major name" required />
+        <select name="kind"><option value="disciplinary">Disciplinary</option><option value="cross-disciplinary">Cross-disciplinary</option></select>
+        <div id="major-courses-checkboxes" class="checkbox-grid"></div>
+        <button type="submit" class="primary">Save major</button>
+      </form>
+      <ul id="majors-list"></ul>
+    </section>
+
+    <section id="tab-minors" class="admin-panel hidden">
+      <h2>Minors</h2>
+      <form id="minor-form">
+        <input name="name" placeholder="Minor name" required />
+        <select name="kind"><option value="disciplinary">Disciplinary</option><option value="cross-disciplinary">Cross-disciplinary</option></select>
+        <div id="minor-courses-checkboxes" class="checkbox-grid"></div>
+        <button type="submit" class="primary">Save minor</button>
+      </form>
+      <ul id="minors-list"></ul>
+    </section>
+
+    <section id="tab-prereqs" class="admin-panel hidden">
+      <h2>Prerequisites</h2>
+      <label>Target course <select id="prereq-target"></select></label>
+      <div class="prereq-editor">
+        <label>Operator at root
+          <select id="prereq-root-type">
+            <option value="AND">AND (all required)</option>
+            <option value="OR">OR (one of)</option>
+            <option value="COURSE">Single course</option>
+          </select>
+        </label>
+        <div id="prereq-children"></div>
+        <button id="add-prereq-child">+ Add requirement</button>
+        <button id="save-prereq" class="primary">Save prerequisites</button>
+      </div>
+      <pre id="prereq-preview"></pre>
+    </section>
+
+    <section id="tab-offerings" class="admin-panel hidden">
+      <h2>Offerings</h2>
+      <form id="offering-form" class="inline-form">
+        <select id="offering-course"></select>
+        <input name="year" type="number" value="2025" />
+        <select name="semester"><option value="1">Sem 1</option><option value="2">Sem 2</option></select>
+        <button type="submit" class="primary">Add offering</button>
+      </form>
+      <table id="offerings-table"><thead><tr><th>Course</th><th>Year</th><th>Sem</th><th></th></tr></thead><tbody></tbody></table>
+    </section>
+
+    <section id="tab-data" class="admin-panel hidden">
+      <h2>Data management</h2>
+      <button id="seed-db" class="primary">Reload BP162 seed data</button>
+      <button id="export-db">Export JSON backup</button>
+      <label class="file-btn">Import JSON backup <input type="file" id="import-file" accept=".json" hidden /></label>
+      <p id="pdf-fields-info"></p>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
